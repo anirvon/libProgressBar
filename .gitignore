@@ -1,0 +1,35 @@
+# Local archives and a terminal capture with private paths
+/zip/
+*.zip
+/examples/benchmarks/results/ProgressBar.jpg
+
+# Build, install and test output
+build/
+build-*/
+cmake-build-*/
+out/
+*.txt
+!CMakeLists.txt
+!/examples/benchmarks/results/batch-log.txt
+!/examples/benchmarks/results/eta.txt
+!/examples/benchmarks/results/profile.txt
+!/examples/benchmarks/results/resize.txt
+CMakeFiles/
+Testing/
+CTestTestfile.cmake
+cmake_install.cmake
+compile_commands.json
+*.o
+*.obj
+*.exe
+*.so
+*.pcm
+*.d
+__pycache__/
+*.py[cod]
+
+# Local editor settings
+.idea/
+.vscode/
+.vs/
+CMakeUserPresets.json

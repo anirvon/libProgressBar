@@ -1,0 +1,13 @@
+libProgressBar performance report
+Completed items           400
+Progress calls            400
+Scheduled clock checks    218
+Redraws                   20
+Bytes written             1597
+Elapsed seconds           12.059459088
+Outside bar (s)           12.058287386
+Inside bar (s)            0.001171702
+  ETA calculation (s)     0.000032748
+  Layout and format (s)   0.000646611
+  Write and flush (s)     0.000346441
+Measured time in bar (%)  0.009716041

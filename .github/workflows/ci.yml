@@ -1,0 +1,51 @@
+name: Build and test
+
+on: [push, pull_request]
+
+permissions:
+    contents: read
+
+jobs:
+    ubuntu:
+        runs-on: ubuntu-latest
+        defaults:
+            run:
+                working-directory: examples
+        strategy:
+            matrix:
+                disable_profiling: ["OFF", "ON"]
+        steps:
+            -   uses: actions/checkout@v4
+            -   name: Prepare the terminal resize test
+                run: |
+                    if ! command -v tmux; then
+                        sudo apt-get update
+                        sudo apt-get install -y tmux
+                    fi
+            -   name: Build and test the library
+                run: |
+                    cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DPROGRESSBAR_BUILD_BENCHMARKS=ON \
+                        -DPROGRESSBAR_DISABLE_PROFILING=${{ matrix.disable_profiling }}
+                    cmake --build build --parallel 2
+                    (cd build && ctest -N -R '^test_resize$') | grep -q 'test_resize'
+                    (cd build && ctest --output-on-failure)
+            -   name: Test the installed package in a separate build
+                run: |
+                    cmake --install build --prefix "$PWD/build/install"
+                    cmake -S . -B build/consumer -DPROGRESSBAR_TEST_INSTALL=ON -DCMAKE_PREFIX_PATH="$PWD/build/install"
+                    cmake --build build/consumer --parallel 2
+                    (cd build/consumer && ctest --output-on-failure)
+            -   name: Test a copied header and optional settings without CMake
+                run: |
+                    mkdir -p build/copy build/run
+                    cp ../include/ProgressBar.h build/copy/
+                    c++ -std=c++17 -Werror=sign-conversion -I"$PWD/build/copy" tests/consumer/main.cc tests/consumer/worker.cc -o build/run/consumer
+                    cd build/run
+                    ./consumer 2>log
+                    grep -q 'Done' log
+                    echo 'enabled = false' > ../copy/progressbar.config
+                    ./consumer 2>log
+                    test ! -s log
+                    echo 'enabled = true' > progressbar.config
+                    ./consumer 2>log
+                    grep -q 'Done' log
