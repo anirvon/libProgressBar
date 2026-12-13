@@ -6,11 +6,8 @@ I started this project during long physics analyses and simulations. I wanted to
 **Copy [ProgressBar.h](include/ProgressBar.h) into your project.** Use a C++17 compiler. The header works on its own. For custom settings, put [progressbar.config](include/progressbar.config) beside it.
 
 ```text
-[======================>               ]  60.00% [ETA 40m | Recent 1h20m]  Elapsed 1h | 600000/1000000 | 166.67/s
+[========>     ]  60.00% [ETA 4s | Recent 6s]  Elapsed 6s | 60/100 | 10.00/s
 ```
-
-> [!WARNING]
-> Continuous integration (CI) builds and tests the library only on Ubuntu with GCC. CI does not compile or test the Windows and macOS code in the header.
 
 ## Add progress to a loop
 
@@ -65,6 +62,8 @@ See the [input stream example](examples/stream.cc), [ROOT macro](examples/root_l
 ## Examples, tests and benchmarks
 
 Use the [commands in the examples directory](examples/README.md) to build and run each program separately. All generated files go in `examples/build/`.
+
+Continuous integration (CI) runs only on Linux. The library is untested on other operating systems.
 
 ### Optional CMake installation
 

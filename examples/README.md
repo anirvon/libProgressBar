@@ -123,3 +123,6 @@ See the [benchmark report](benchmarks/README.md) for the arguments and measured 
 On Linux, CTest includes `test_resize` if Python 3.9 or later and tmux are available when you configure the build. To inspect the captured output, run `python3 tests/resize_terminal.py --verbose` from this directory.
 
 The test checks cursor movement at line boundaries and changes the terminal width during a running loop. It also checks the final line and the surrounding text after the terminal expands. A separate test starts near the top of the screen and reports how many rows moved into scrollback.
+
+> [!WARNING]
+> Continuous integration (CI) builds and tests the library only on Ubuntu with GCC. CI does not compile or test the Windows and macOS code in the header.
