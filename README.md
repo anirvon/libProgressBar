@@ -60,7 +60,7 @@ bar.finish();
 
 Counts use 64-bit unsigned integers. The library rejects counts that decrease, exceed the total, or overflow. An update after completion has no effect. The destructor finishes any open bar. Each instance has its own clock. Use one writer per live terminal area. For parallel loops, send the aggregate count to one reporting thread.
 
-See the [input stream example](examples/stream.cc), [ROOT macro](examples/root_loop.C) and [standalone ROOT program](examples/root_loop.cc). To migrate from the 2024 class, remove `src/ProgressBar.cc` from your build and use `progress::ProgressBar`. The old step interval and per-call display switch are now project settings.
+See the [input stream example](examples/stream.cc), [ROOT macro](examples/root_loop.C) and [standalone ROOT program](examples/root_loop.cc).
 
 ## Examples, tests and benchmarks
 
@@ -159,4 +159,4 @@ Set `enable_profiling = true` in the configuration file. The default is false. T
 
 Use `bar.getPerformanceStats()` or `bar.printPerformanceReport()` after the loop. The measurement covers the lifetime of the active bar through its last update. It excludes setup and report generation. Time outside the bar includes I/O and scheduling delays. To measure a larger scope such as `main()`, time that scope separately.
 
-Profiling reads the clock on each call. Its reported fraction includes instrumentation and cannot establish the slowdown of the ordinary build. Use the [benchmarks and comparison results](examples/benchmarks/README.md) for that purpose. To remove the profiling hooks, set `-DPROGRESSBAR_DISABLE_PROFILING=ON` in CMake or define `PROGRESSBAR_DISABLE_PROFILING` consistently in all translation units. That build rejects requests to enable profiling.
+Profiling reads the clock on each call. Its reported fraction includes the cost of these measurements. Use the [benchmark](examples/benchmarks/README.md) to compare loop times with and without the bar. To remove the profiling hooks, set `-DPROGRESSBAR_DISABLE_PROFILING=ON` in CMake or define `PROGRESSBAR_DISABLE_PROFILING` consistently in all translation units. That build rejects requests to enable profiling.

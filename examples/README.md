@@ -116,7 +116,7 @@ To include the standalone ROOT program, add `-DPROGRESSBAR_BUILD_ROOT_EXAMPLE=ON
 
 To build all targets, use `cmake --build build --parallel`. To install the library locally, use `cmake --install build --prefix "$PWD/build/install"`.
 
-See the [benchmark report](benchmarks/README.md) for the arguments, results and comparisons with earlier versions.
+See the [benchmark report](benchmarks/README.md) for the arguments and measured loop times with and without progress updates.
 
 ## Test terminal resizing
 

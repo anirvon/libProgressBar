@@ -15,7 +15,7 @@ jobs:
             matrix:
                 disable_profiling: ["OFF", "ON"]
         steps:
-            -   uses: actions/checkout@v4
+            -   uses: actions/checkout@v7
             -   name: Prepare the terminal resize test
                 run: |
                     if ! command -v tmux; then

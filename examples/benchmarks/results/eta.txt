@@ -1,6 +1,6 @@
-Overall / recent ETA in seconds. Legacy values include display rounding.
-Schedule                      Legacy 1        Legacy 2            2024         current       reference
-Steady                       240/240         240/240         240/240         240/240         240/240
-Slow batch                   750/756         750/756         750/630         750/756         750/756
-Skipped update               360/378         360/378         360/378         360/360         360/360
-Final single events          300/0           300/0           300/300         300/300         300/300
+Time remaining in seconds
+Input schedule          Overall ETA    Recent ETA
+Constant speed                  240           240
+Slow batch                      750           756
+Skipped update                  360           360
+Final single events             300           300

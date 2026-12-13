@@ -1,15 +1,13 @@
 #!/usr/bin/env python3
-"""Resize a private tmux terminal. Optional comparisons need trusted legacy C++ sources and ROOT."""
+"""Check progress output while a tmux terminal changes width."""
 
 import argparse
 import os
 from pathlib import Path
-import shlex
 import subprocess
 import tempfile
 import time
 import tty
-import zipfile
 
 
 WIDTHS = (200, 120, 80, 40, 16, 5, 80, 200)
@@ -24,24 +22,9 @@ DRIVER = r'''
 #include <sys/ioctl.h>
 #include <thread>
 #include <unistd.h>
-#ifdef LEGACY_FUNCTION
-#include <TStopwatch.h>
-#include <cmath>
-#include <iomanip>
-#include <list>
-#include <numeric>
-#endif
 #include "ProgressBar.h"
 
 int main(int argc, char** argv) {
-#ifdef LEGACY_FUNCTION
-    TStopwatch timer;
-    int updates = 11;  // Skip the old function's startup messages and start with the live bar.
-    std::list<double> history;
-    double elapsed = 0;
-#elif defined(LEGACY_CLASS)
-    ProgressBar bar(100, 10);
-#else
     progress::Options options;
     if (argc == 2 && std::string(argv[1]) == "--drag") {
         std::cerr << "OLD" << std::string(25, '\n') << "KEEP\n";
@@ -72,18 +55,12 @@ int main(int argc, char** argv) {
     progress::ProgressBar bar(100, options);
     const bool checkHistory = argc == 2 && std::string(argv[1]) == "--history";
     if (checkHistory) std::cerr << "OLD" << std::string(25, '\n');
-#endif
     std::cerr << "KEEP\n";
     int last = 0;
     for (int tick = 0; tick < 3000; ++tick) {
         int step = 0, width = 0;
         struct winsize current{};
         if (std::ifstream("step") >> step >> width && step > last && ioctl(STDERR_FILENO, TIOCGWINSZ, &current) == 0 && current.ws_col == width) {
-#ifdef LEGACY_FUNCTION
-            progressBar(step, 100, elapsed, history, timer, updates, true, 10);
-#elif defined(LEGACY_CLASS)
-            bar.update(step, true);
-#else
             if (checkHistory) {
                 const double eta = (400 - step) / 40.0;
                 const progress::Snapshot state{static_cast<std::uint64_t>(step), 400, true, step / 40.0, 40.0, eta, eta};
@@ -94,7 +71,6 @@ int main(int argc, char** argv) {
                 bar.update(step);
                 bar.refresh();
             }
-#endif
             last = step;
             std::ofstream("drawn") << step;
         }
@@ -104,26 +80,12 @@ int main(int argc, char** argv) {
 '''
 
 
-def compile_driver(directory, kind, source, root_config):
+def compile_driver(directory):
     driver = directory / "driver.cc"
     driver.write_text(DRIVER)
-    flags = []
-    if kind == "current":
-        flags += ["-I", str(PROJECT / "include")]
-        if os.environ.get("PROGRESSBAR_DISABLE_PROFILING") == "ON":
-            flags.append("-DPROGRESSBAR_DISABLE_PROFILING")
-    else:
-        if kind == "header":
-            (directory / "ProgressBar.h").write_bytes(source.read_bytes())
-            flags.append("-DLEGACY_FUNCTION")
-        else:
-            with zipfile.ZipFile(source) as archive:
-                (directory / "ProgressBar.h").write_bytes(archive.read("include/ProgressBar.h"))
-                (directory / "ProgressBar.cc").write_bytes(archive.read("src/ProgressBar.cc"))
-            flags += ["-DLEGACY_CLASS", "ProgressBar.cc"]
-        flags += shlex.split(subprocess.check_output([root_config, "--cflags", "--libs"], text=True))
-        libdir = subprocess.check_output([root_config, "--libdir"], text=True).strip()
-        flags += ["-Wl,-rpath," + libdir]
+    flags = ["-I", str(PROJECT / "include")]
+    if os.environ.get("PROGRESSBAR_DISABLE_PROFILING") == "ON":
+        flags.append("-DPROGRESSBAR_DISABLE_PROFILING")
     subprocess.run([os.environ.get("CXX", "g++"), "-std=c++17", "-O2", driver.name, *flags, "-o", "driver"], cwd=directory, check=True)
 
 
@@ -228,7 +190,7 @@ def check_drag(directory, tmux, verbose):
     return valid
 
 
-def measure(directory, label, current, verbose):
+def measure(directory, verbose):
     env = os.environ.copy()
     env.pop("TMUX", None)
     server = ["tmux", "-f", "/dev/null", "-S", str(directory / "test.sock")]
@@ -254,52 +216,36 @@ def measure(directory, label, current, verbose):
             rows.append(str(len(frame)) + ("" if marker_ok else "!"))
             history.append(len(all_rows) - len(lines) - int(marker_ok and "KEEP" not in lines))
             one_progress = len(frame) == 1 and frame[0].count("%") == 1 and (step + "%" in frame[0] or step + ".00%" in frame[0])
-            if current and (not marker_ok or not one_progress):
+            if not marker_ok or not one_progress:
                 valid = False
                 print(f"Unexpected frame at {width} columns: {lines}")
-            elif current and int(tmux("display-message", "-p", "#{cursor_x}")) != min(width - 1, len(frame[0].rstrip()) + 4):
+            elif int(tmux("display-message", "-p", "#{cursor_x}")) != min(width - 1, len(frame[0].rstrip()) + 4):
                 valid = False
                 print(f"Incorrect cursor gap at {width} columns: {frame[0]}")
             elif verbose:
-                print(f"{label} {width}: {lines}")
-        if current:
-            history_ok = check_history(directory, tmux, verbose)
-            drag_ok = check_drag(directory, tmux, verbose)
-            valid &= history_ok and drag_ok
+                print(f"Width {width}: {lines}")
+        history_ok = check_history(directory, tmux, verbose)
+        drag_ok = check_drag(directory, tmux, verbose)
     finally:
         subprocess.run([*server, "kill-server"], cwd=directory, env=env, check=False, stderr=subprocess.DEVNULL)
-    print(f"{label:24}", "".join(f"{entry:>6}" for entry in rows))
-    print(f"{'  In scrollback':24}", "".join(f"{entry:6}" for entry in history))
-    if current:
-        print("Bottom of terminal and full history after completion", "PASS" if history_ok else "FAIL")
-        print("Continuous resize during scheduled updates", "PASS" if drag_ok else "FAIL")
-    return valid
+    print("A ! indicates a missing KEEP marker.")
+    print(f"{'Width in columns':24}", "".join(f"{width:6}" for width in WIDTHS))
+    print(f"{'Visible progress rows':24}", "".join(f"{entry:>6}" for entry in rows))
+    print(f"{'Rows in scrollback':24}", "".join(f"{entry:6}" for entry in history))
+    print("Bottom of terminal and full history after completion", "PASS" if history_ok else "FAIL")
+    print("Continuous resize during scheduled updates", "PASS" if drag_ok else "FAIL")
+    return valid and history_ok and drag_ok
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--legacy-header", type=Path, action="append", default=[], help="Header with progressBar(). Repeat for each variant.")
-    parser.add_argument("--legacy-zip", type=Path, help="Archive with include/ProgressBar.h and src/ProgressBar.cc")
-    parser.add_argument("--root-config", default="root-config", help="Path to root-config for the legacy comparisons")
     parser.add_argument("--verbose", action="store_true", help="Print captured terminal lines")
     args = parser.parse_args()
-    versions = [("Current", "current", None)]
-    for i, header in enumerate(args.legacy_header, 1):
-        versions.append((f"Legacy header {i}", "header", header))
-    if args.legacy_zip:
-        versions.append(("Original class", "class", args.legacy_zip))
-
-    print("Top of terminal. Check visible progress rows and report rows in scrollback. A ! indicates a missing KEEP marker.")
-    print(f"{'Width in columns':24}", "".join(f"{width:6}" for width in WIDTHS))
-    valid = True
-    for label, kind, source in versions:
-        with tempfile.TemporaryDirectory(prefix="resize-") as scratch:
-            directory = Path(scratch)
-            compile_driver(directory, kind, source, args.root_config)
-            if kind == "current":
-                check_boundary(directory)
-            valid &= measure(directory, label, kind == "current", args.verbose)
-    return 0 if valid else 1
+    with tempfile.TemporaryDirectory(prefix="resize-") as scratch:
+        directory = Path(scratch)
+        compile_driver(directory)
+        check_boundary(directory)
+        return 0 if measure(directory, args.verbose) else 1
 
 
 if __name__ == "__main__":
